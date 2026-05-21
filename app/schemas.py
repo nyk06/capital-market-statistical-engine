@@ -49,6 +49,14 @@ class BaseResponse(BaseModel):
     next_steps: list[str] = Field(default_factory=list)
 
 
+class HealthResponse(BaseResponse):
+    live_trading: bool = False
+
+
+class ReadyResponse(BaseResponse):
+    status: str = "ready"
+
+
 class OhlcvRow(BaseModel):
     date: str
     open: float
@@ -95,6 +103,15 @@ class MethodResponse(BaseResponse):
     robust_alternative: Optional[str] = None
     required_assumption_checks: list[str] = Field(default_factory=list)
     effect_size_recommendation: Optional[str] = None
+
+
+class DatasetDescriptionRequest(BaseModel):
+    rows: list[dict[str, Any]]
+
+
+class DatasetDescriptionResponse(BaseResponse):
+    observations: int
+    variables: dict[str, dict[str, Any]]
 
 
 class Position(BaseModel):

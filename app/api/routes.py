@@ -1,3 +1,8 @@
+import math
+from enum import Enum
+from typing import Any
+
+import pandas as pd
 from fastapi import APIRouter
 
 from app.core.config import settings
@@ -17,43 +22,118 @@ from app.risk.metrics import (
 from app.risk.portfolio import herfindahl_index, position_weights, sector_weights
 from app.schemas import (
     AnalysisResponse,
+    DatasetDescriptionRequest,
+    DatasetDescriptionResponse,
     DecisionState,
     EventStudyRequest,
+    HealthResponse,
     MethodRequest,
+    MethodResponse,
     OhlcvAnalysisRequest,
     PortfolioRequest,
+    ReadyResponse,
     ScoreSignalRequest,
     ScoreSignalResponse,
 )
-from app.statistics.descriptive import summarize_numeric
+from app.statistics.descriptive import (
+    classify_variable_kind,
+    classify_variable_scale,
+    summarize_numeric,
+)
 from app.statistics.method_router import select_method
 
-router = APIRouter(prefix="/v1")
+router = APIRouter(prefix="/v1", tags=["v1"])
 
 
-@router.get("/health")
-def health() -> dict[str, object]:
-    return {"status": "ok", "api_version": settings.api_version, "live_trading": settings.allow_live_trading}
+def _json_safe(value: Any) -> Any:
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_json_safe(item) for item in value]
+    return value
 
 
-@router.get("/ready")
-def ready() -> dict[str, object]:
+@router.get("/health", response_model=HealthResponse, operation_id="v1_health")
+def health() -> HealthResponse:
+    return HealthResponse(
+        api_version=settings.api_version,
+        live_trading=settings.allow_live_trading,
+        limitations=["research-only API; no broker execution is available"],
+    )
+
+
+@router.get("/ready", response_model=ReadyResponse, operation_id="v1_ready")
+def ready() -> ReadyResponse:
     assert_research_only()
-    return {"status": "ready", "research_only": True}
+    return ReadyResponse(
+        api_version=settings.api_version,
+        limitations=["readiness confirms local research safeguards only"],
+    )
 
 
-@router.post("/select_statistical_method")
-def select_statistical_method(req: MethodRequest):
+@router.post(
+    "/select_statistical_method",
+    response_model=MethodResponse,
+    operation_id="v1_select_statistical_method",
+)
+def select_statistical_method(req: MethodRequest) -> MethodResponse:
     return select_method(req)
 
 
-@router.post("/score_signal", response_model=ScoreSignalResponse)
-def score_signal_endpoint(req: ScoreSignalRequest):
+@router.post("/score_signal", response_model=ScoreSignalResponse, operation_id="v1_score_signal")
+def score_signal_endpoint(req: ScoreSignalRequest) -> ScoreSignalResponse:
     return score_signal(req)
 
 
-@router.post("/analyze_portfolio", response_model=AnalysisResponse)
-def analyze_portfolio(req: PortfolioRequest):
+@router.post("/describe_dataset", response_model=DatasetDescriptionResponse, operation_id="v1_describe_dataset")
+def describe_dataset(req: DatasetDescriptionRequest) -> DatasetDescriptionResponse:
+    if not req.rows:
+        return DatasetDescriptionResponse(
+            observations=0,
+            variables={},
+            data_gaps=["no rows supplied"],
+            limitations=["dataset description is based only on caller-supplied rows"],
+        )
+
+    df = pd.DataFrame(req.rows)
+    variables: dict[str, dict[str, object]] = {}
+    warnings: list[str] = []
+    data_gaps: list[str] = []
+    for column in df.columns:
+        series = df[column]
+        kind = classify_variable_kind(series)
+        scale = classify_variable_scale(series)
+        missing = int(series.isna().sum())
+        column_report: dict[str, object] = {
+            "kind": kind.value,
+            "scale": scale.value,
+            "missing": missing,
+            "non_missing": int(series.notna().sum()),
+        }
+        numeric = pd.to_numeric(series, errors="coerce")
+        if numeric.notna().sum() > 0 and kind.value in {"continuous", "binary"}:
+            summary = summarize_numeric(numeric)
+            column_report["numeric_summary"] = _json_safe(summary.__dict__)
+            warnings.extend(f"{column}: {warning}" for warning in summary.warnings)
+        if missing:
+            data_gaps.append(f"{column}: {missing} missing values")
+        variables[str(column)] = column_report
+
+    return DatasetDescriptionResponse(
+        observations=int(len(df)),
+        variables=variables,
+        warnings=warnings,
+        data_gaps=data_gaps,
+        limitations=["dataset description is based only on caller-supplied rows"],
+    )
+
+
+@router.post("/analyze_portfolio", response_model=AnalysisResponse, operation_id="v1_analyze_portfolio")
+def analyze_portfolio(req: PortfolioRequest) -> AnalysisResponse:
     weights = position_weights(req.positions)
     gaps = [] if weights else ["market values missing; cannot calculate concentration"]
     hhi = herfindahl_index(weights) if weights else None
@@ -63,8 +143,8 @@ def analyze_portfolio(req: PortfolioRequest):
     return AnalysisResponse(decision=decision, risk=risk, data_gaps=gaps)
 
 
-@router.post("/analyze_ohlcv", response_model=AnalysisResponse)
-def analyze_ohlcv(req: OhlcvAnalysisRequest):
+@router.post("/analyze_ohlcv", response_model=AnalysisResponse, operation_id="v1_analyze_ohlcv")
+def analyze_ohlcv(req: OhlcvAnalysisRequest) -> AnalysisResponse:
     df = ohlcv_rows_to_frame(req.rows)
     quality = validate_ohlcv_frame(df)
     returns = simple_returns(df["close"]).dropna()
@@ -84,8 +164,8 @@ def analyze_ohlcv(req: OhlcvAnalysisRequest):
         }
     evidence = {
         "ticker": req.ticker.upper(),
-        "data_quality": quality.__dict__,
-        "return_summary": summary.__dict__,
+        "data_quality": _json_safe(quality.__dict__),
+        "return_summary": _json_safe(summary.__dict__),
         "regime": classify_simple_regime(df["close"]),
     }
     return AnalysisResponse(
@@ -98,8 +178,8 @@ def analyze_ohlcv(req: OhlcvAnalysisRequest):
     )
 
 
-@router.post("/event_study", response_model=AnalysisResponse)
-def event_study(req: EventStudyRequest):
+@router.post("/event_study", response_model=AnalysisResponse, operation_id="v1_event_study")
+def event_study(req: EventStudyRequest) -> AnalysisResponse:
     prices = ohlcv_rows_to_frame(req.rows)
     benchmark = ohlcv_rows_to_frame(req.benchmark_rows) if req.benchmark_rows else None
     report = run_event_study(
@@ -112,7 +192,7 @@ def event_study(req: EventStudyRequest):
     )
     return AnalysisResponse(
         decision=DecisionState.research_only,
-        evidence={"event_study": report.__dict__},
+        evidence={"event_study": _json_safe(report.__dict__)},
         warnings=report.warnings,
         limitations=["event study depends on supplied price data and event-date accuracy"],
     )
