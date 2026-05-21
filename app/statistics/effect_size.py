@@ -30,6 +30,25 @@ def cliffs_delta(x: pd.Series, y: pd.Series) -> float:
     return float((greater - less) / (len(a) * len(b)))
 
 
+def paired_cohen_d(x: pd.Series, y: pd.Series) -> float:
+    x_clean = pd.Series(x).dropna().astype(float)
+    y_clean = pd.Series(y).dropna().astype(float)
+    if len(x_clean) != len(y_clean):
+        raise ValueError("paired_cohen_d requires equal-length paired samples")
+    if len(x_clean) < 2:
+        raise ValueError("paired_cohen_d requires at least 2 paired observations")
+    diffs = x_clean - y_clean
+    sd = diffs.std(ddof=1)
+    if sd == 0:
+        return 0.0
+    return float(diffs.mean() / sd)
+
+
+def rank_biserial(x: pd.Series, y: pd.Series) -> float:
+    # Equivalent to Cliff delta for two independent samples.
+    return cliffs_delta(x, y)
+
+
 def odds_ratio(a: int, b: int, c: int, d: int, correction: float = 0.5) -> float:
     # 2x2 table: [[a,b],[c,d]]; Haldane-Anscombe correction protects zeros.
     aa, bb, cc, dd = [v + correction for v in (a, b, c, d)]

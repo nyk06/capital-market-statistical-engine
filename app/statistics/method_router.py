@@ -9,6 +9,8 @@ def select_method(req: MethodRequest) -> MethodResponse:
 
     if req.sample_size is not None and req.sample_size < 30:
         warnings.append("small sample: prefer exact/robust methods and report wide uncertainty")
+    if req.outcome_type == OutcomeType.continuous and req.normality_assumed is False:
+        warnings.append("non-normality assumed; prefer robust/nonparametric method")
 
     if req.outcome_type == OutcomeType.continuous:
         assumption_checks += ["normality", "variance equality where relevant"]
