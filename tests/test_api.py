@@ -5,6 +5,18 @@ from app.main import app
 client = TestClient(app)
 
 
+def assert_governed_response(body, endpoint):
+    assert body["analysis_id"].startswith("analysis_")
+    assert body["calculation_version"]
+    assert body["audit_trace"]["endpoint"] == endpoint
+    assert body["audit_trace"]["input_fingerprint"]
+    assert body["audit_trace"]["methods"]
+    assert body["audit_trace"]["assumptions"]
+    assert body["audit_trace"]["limitations"]
+    assert body["model_card"]["research_only"] is True
+    assert "broker execution" in body["model_card"]["not_for"]
+
+
 def sample_rows(n=40):
     return [
         {
@@ -41,7 +53,9 @@ def test_method_endpoint():
         },
     )
     assert res.status_code == 200
-    assert "Welch" in res.json()["recommended_primary_method"]
+    body = res.json()
+    assert "Welch" in body["recommended_primary_method"]
+    assert_governed_response(body, "/v1/select_statistical_method")
 
 
 def test_describe_dataset_endpoint():
@@ -62,19 +76,24 @@ def test_describe_dataset_endpoint():
     assert body["variables"]["close"]["kind"] == "continuous"
     assert body["variables"]["close"]["numeric_summary"]["missing"] == 1
     assert "close: 1 missing values" in body["data_gaps"]
+    assert_governed_response(body, "/v1/describe_dataset")
 
 
 def test_score_signal_endpoint():
     res = client.post("/v1/score_signal", json={"evidence": 90, "robustness": 90, "risk": 20, "actionability": 90})
     assert res.status_code == 200
-    assert res.json()["decision"] == "BUY_SETUP"
-    assert res.json()["research_only"] is True
+    body = res.json()
+    assert body["decision"] == "BUY_SETUP"
+    assert body["research_only"] is True
+    assert_governed_response(body, "/v1/score_signal")
 
 
 def test_analyze_portfolio_schema():
     res = client.post("/v1/analyze_portfolio", json={"positions": [{"ticker": "AAPL", "quantity": 1}]})
     assert res.status_code == 200
-    assert res.json()["decision"] == "DATA_GAP"
+    body = res.json()
+    assert body["decision"] == "DATA_GAP"
+    assert_governed_response(body, "/v1/analyze_portfolio")
 
 
 def test_analyze_ohlcv():
@@ -84,13 +103,16 @@ def test_analyze_ohlcv():
     body = res.json()
     assert "return_summary" in body["evidence"]
     assert body["research_only"] is True
+    assert_governed_response(body, "/v1/analyze_ohlcv")
 
 
 def test_event_study_endpoint():
     rows = sample_rows(40)
     res = client.post("/v1/event_study", json={"ticker": "TEST", "event_date": "2025-01-10", "rows": rows})
     assert res.status_code == 200
-    assert "event_study" in res.json()["evidence"]
+    body = res.json()
+    assert "event_study" in body["evidence"]
+    assert_governed_response(body, "/v1/event_study")
 
 
 def test_openapi_exposes_gpt_actions_paths():

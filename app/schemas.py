@@ -3,6 +3,8 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.observability import CALCULATION_VERSION, new_analysis_id
+
 
 class DecisionState(str, Enum):
     reject = "REJECT"
@@ -40,6 +42,8 @@ class DataQualityGrade(str, Enum):
 
 
 class BaseResponse(BaseModel):
+    analysis_id: str = Field(default_factory=new_analysis_id)
+    calculation_version: str = CALCULATION_VERSION
     api_version: str = "2.0.0"
     status: str = "ok"
     research_only: bool = True
@@ -47,6 +51,8 @@ class BaseResponse(BaseModel):
     data_gaps: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
     next_steps: list[str] = Field(default_factory=list)
+    audit_trace: dict[str, Any] = Field(default_factory=dict)
+    model_card: dict[str, Any] = Field(default_factory=dict)
 
 
 class HealthResponse(BaseResponse):
