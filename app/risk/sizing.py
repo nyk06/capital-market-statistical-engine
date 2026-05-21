@@ -10,6 +10,10 @@ def risk_budget_position_size(account_value: float, risk_per_trade: float, entry
 
 
 def liquidity_capped_size(raw_shares: float, average_daily_volume: float, max_adv_fraction: float = 0.05) -> float:
+    if raw_shares < 0:
+        raise ValueError("raw_shares cannot be negative")
     if average_daily_volume < 0:
         raise ValueError("average_daily_volume cannot be negative")
+    if not (0 < max_adv_fraction <= 1):
+        raise ValueError("max_adv_fraction must be between 0 and 1")
     return float(min(raw_shares, average_daily_volume * max_adv_fraction))

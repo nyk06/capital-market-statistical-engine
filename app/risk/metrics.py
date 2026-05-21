@@ -52,6 +52,8 @@ def annualized_sharpe(returns: pd.Series, risk_free_daily: float = 0.0, periods:
 
 def downside_deviation(returns: pd.Series, threshold: float = 0.0, periods: int = 252) -> float:
     r = pd.Series(returns, dtype="float64").dropna()
+    if r.empty:
+        raise ValueError("downside_deviation requires non-empty returns")
     downside = np.minimum(r - threshold, 0.0)
     return float(np.sqrt(np.mean(downside**2)) * np.sqrt(periods))
 
@@ -71,3 +73,19 @@ def ulcer_index(prices: pd.Series) -> float:
         raise ValueError("ulcer_index requires non-empty prices")
     drawdown_pct = (p / p.cummax() - 1.0) * 100
     return float(np.sqrt(np.mean(drawdown_pct**2)))
+
+
+def gap_risk_proxy(returns: pd.Series, threshold: float = -0.05) -> float:
+    r = pd.Series(returns, dtype="float64").dropna()
+    if r.empty:
+        raise ValueError("gap_risk_proxy requires non-empty returns")
+    return float((r <= threshold).mean())
+
+
+def liquidity_risk_proxy(dollar_volume: pd.Series, floor: float) -> float:
+    dv = pd.Series(dollar_volume, dtype="float64").dropna()
+    if dv.empty:
+        raise ValueError("liquidity_risk_proxy requires non-empty dollar_volume")
+    if floor <= 0:
+        raise ValueError("floor must be positive")
+    return float((dv < floor).mean())
