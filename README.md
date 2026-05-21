@@ -14,3 +14,6 @@ uvicorn app.main:app --reload
 
 ## Safety
 This system does not execute trades. It returns conditional research outputs with uncertainty, risks, and data gaps.
+
+## Deployment
+Deployment guidance is in `DEPLOYMENT.md`. Keep `ALLOW_LIVE_TRADING=false` in every environment.

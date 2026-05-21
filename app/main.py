@@ -1,15 +1,24 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router
 from app.core.config import settings
-from app.core.safety import assert_research_only
+from app.core.safety import validate_security_config
 
-assert_research_only()
+validate_security_config()
 
 app = FastAPI(
     title="Capital Market Statistical Engine API",
     version=settings.api_version,
     description="Research-only statistical-financial decision-support API.",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Authorization", "X-API-Key"],
 )
 
 app.include_router(router)
