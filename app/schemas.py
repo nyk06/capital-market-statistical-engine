@@ -141,6 +141,9 @@ class ScoreSignalResponse(BaseResponse):
     composite_score: float
     component_scores: dict[str, float]
     no_go_flags: list[str] = Field(default_factory=list)
+    no_go_triggered: bool = False
+    score_weights: dict[str, float] = Field(default_factory=dict)
+    decision_reasons: list[str] = Field(default_factory=list)
     interpretation: str
 
 
