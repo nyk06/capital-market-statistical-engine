@@ -17,6 +17,7 @@ This system does not execute trades. It returns conditional research outputs wit
 
 ## Deployment
 Deployment guidance is in `DEPLOYMENT.md`. Keep `ALLOW_LIVE_TRADING=false` in every environment.
+Public GPT Actions deployments should enable `API_KEY_AUTH_ENABLED=true` and send `X-API-Key`.
 
 ## Future Data Providers
 Provider integration boundaries are documented in `DATA_PROVIDERS.md`. The current code defines interfaces only and performs no external data calls.

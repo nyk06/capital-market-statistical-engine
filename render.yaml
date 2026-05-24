@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: capital-market-statistical-engine
+    runtime: docker
+    plan: free
+    healthCheckPath: /v1/ready
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ALLOW_LIVE_TRADING
+        value: "false"
+      - key: API_KEY_AUTH_ENABLED
+        value: "true"
+      - key: CORS_ALLOWED_ORIGINS
+        value: ""
+      - key: LOG_LEVEL
+        value: INFO
+      - key: GPT_ACTIONS_API_KEY
+        sync: false

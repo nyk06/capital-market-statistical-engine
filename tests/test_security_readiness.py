@@ -1,6 +1,8 @@
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 
+from app.core.auth import require_api_key
 from app.core.config import Settings
 from app.core.safety import validate_security_config
 from app.main import app
@@ -43,3 +45,37 @@ def test_no_broker_execution_or_live_order_endpoints_are_present():
         for fragment in forbidden_fragments
         if path.startswith("/v1")
     )
+
+
+def test_api_key_auth_allows_requests_when_disabled(monkeypatch):
+    from app.core import auth
+
+    monkeypatch.setattr(auth, "settings", Settings(api_key_auth_enabled=False))
+    assert require_api_key(None) is None
+
+
+def test_api_key_auth_rejects_missing_or_wrong_key_when_enabled(monkeypatch):
+    from app.core import auth
+
+    monkeypatch.setattr(
+        auth,
+        "settings",
+        Settings(api_key_auth_enabled=True, gpt_actions_api_key="correct-key"),
+    )
+    with pytest.raises(HTTPException) as missing:
+        require_api_key(None)
+    assert missing.value.status_code == 401
+    with pytest.raises(HTTPException) as wrong:
+        require_api_key("wrong-key")
+    assert wrong.value.status_code == 401
+
+
+def test_api_key_auth_accepts_matching_key_when_enabled(monkeypatch):
+    from app.core import auth
+
+    monkeypatch.setattr(
+        auth,
+        "settings",
+        Settings(api_key_auth_enabled=True, gpt_actions_api_key="correct-key"),
+    )
+    assert require_api_key("correct-key") is None

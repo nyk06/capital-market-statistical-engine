@@ -128,3 +128,11 @@ def test_openapi_exposes_gpt_actions_paths():
         "/v1/score_signal",
     ]:
         assert path in paths
+
+
+def test_openapi_exposes_api_key_security_scheme():
+    schema = client.get("/openapi.json").json()
+    assert schema["components"]["securitySchemes"]["APIKeyHeader"]["in"] == "header"
+    assert schema["components"]["securitySchemes"]["APIKeyHeader"]["name"] == "X-API-Key"
+    assert "security" not in schema["paths"]["/v1/health"]["get"]
+    assert schema["paths"]["/v1/analyze_ohlcv"]["post"]["security"] == [{"APIKeyHeader": []}]

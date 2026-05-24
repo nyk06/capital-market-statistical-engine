@@ -3,8 +3,9 @@ from enum import Enum
 from typing import Any
 
 import pandas as pd
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.core.auth import require_api_key
 from app.core.config import settings
 from app.core.observability import decision_trace, log_analysis_event, model_card
 from app.core.safety import assert_research_only
@@ -113,6 +114,7 @@ def ready() -> ReadyResponse:
     "/select_statistical_method",
     response_model=MethodResponse,
     operation_id="v1_select_statistical_method",
+    dependencies=[Depends(require_api_key)],
 )
 def select_statistical_method(req: MethodRequest) -> MethodResponse:
     response = select_method(req)
@@ -133,7 +135,12 @@ def select_statistical_method(req: MethodRequest) -> MethodResponse:
     )
 
 
-@router.post("/score_signal", response_model=ScoreSignalResponse, operation_id="v1_score_signal")
+@router.post(
+    "/score_signal",
+    response_model=ScoreSignalResponse,
+    operation_id="v1_score_signal",
+    dependencies=[Depends(require_api_key)],
+)
 def score_signal_endpoint(req: ScoreSignalRequest) -> ScoreSignalResponse:
     response = score_signal(req)
     return _governed_response(
@@ -155,7 +162,12 @@ def score_signal_endpoint(req: ScoreSignalRequest) -> ScoreSignalResponse:
     )
 
 
-@router.post("/describe_dataset", response_model=DatasetDescriptionResponse, operation_id="v1_describe_dataset")
+@router.post(
+    "/describe_dataset",
+    response_model=DatasetDescriptionResponse,
+    operation_id="v1_describe_dataset",
+    dependencies=[Depends(require_api_key)],
+)
 def describe_dataset(req: DatasetDescriptionRequest) -> DatasetDescriptionResponse:
     if not req.rows:
         response = DatasetDescriptionResponse(
@@ -218,7 +230,12 @@ def describe_dataset(req: DatasetDescriptionRequest) -> DatasetDescriptionRespon
     )
 
 
-@router.post("/analyze_portfolio", response_model=AnalysisResponse, operation_id="v1_analyze_portfolio")
+@router.post(
+    "/analyze_portfolio",
+    response_model=AnalysisResponse,
+    operation_id="v1_analyze_portfolio",
+    dependencies=[Depends(require_api_key)],
+)
 def analyze_portfolio(req: PortfolioRequest) -> AnalysisResponse:
     weights = position_weights(req.positions)
     gaps = [] if weights else ["market values missing; cannot calculate concentration"]
@@ -243,7 +260,12 @@ def analyze_portfolio(req: PortfolioRequest) -> AnalysisResponse:
     )
 
 
-@router.post("/analyze_ohlcv", response_model=AnalysisResponse, operation_id="v1_analyze_ohlcv")
+@router.post(
+    "/analyze_ohlcv",
+    response_model=AnalysisResponse,
+    operation_id="v1_analyze_ohlcv",
+    dependencies=[Depends(require_api_key)],
+)
 def analyze_ohlcv(req: OhlcvAnalysisRequest) -> AnalysisResponse:
     df = ohlcv_rows_to_frame(req.rows)
     quality = validate_ohlcv_frame(df)
@@ -288,7 +310,12 @@ def analyze_ohlcv(req: OhlcvAnalysisRequest) -> AnalysisResponse:
     )
 
 
-@router.post("/event_study", response_model=AnalysisResponse, operation_id="v1_event_study")
+@router.post(
+    "/event_study",
+    response_model=AnalysisResponse,
+    operation_id="v1_event_study",
+    dependencies=[Depends(require_api_key)],
+)
 def event_study(req: EventStudyRequest) -> AnalysisResponse:
     prices = ohlcv_rows_to_frame(req.rows)
     benchmark = ohlcv_rows_to_frame(req.benchmark_rows) if req.benchmark_rows else None
