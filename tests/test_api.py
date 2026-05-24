@@ -42,6 +42,18 @@ def test_health_and_ready():
     assert ready["status"] == "ready"
 
 
+def test_static_app_shell_loads():
+    app_response = client.get("/app")
+    js_response = client.get("/static/app.js")
+    css_response = client.get("/static/styles.css")
+    assert app_response.status_code == 200
+    assert js_response.status_code == 200
+    assert css_response.status_code == 200
+    assert "מנוע מחקר שוק ההון" in app_response.text
+    assert "/v1/analyze_ohlcv" in js_response.text
+    assert ".workspace" in css_response.text
+
+
 def test_method_endpoint():
     res = client.post(
         "/v1/select_statistical_method",

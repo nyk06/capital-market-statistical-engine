@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>מנוע מחקר שוק ההון</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Research only</p>
+          <h1>מנוע מחקר שוק ההון</h1>
+        </div>
+        <label class="api-key">
+          <span>X-API-Key</span>
+          <input id="api-key" type="password" autocomplete="off" placeholder="נדרש בפריסה ציבורית" />
+        </label>
+      </header>
+
+      <section class="status-strip" id="status-strip">
+        <span class="dot"></span>
+        <span id="system-status">בודק זמינות מערכת...</span>
+      </section>
+
+      <nav class="tabs" aria-label="פעולות">
+        <button class="tab active" data-panel="ready">מצב</button>
+        <button class="tab" data-panel="method">שיטה</button>
+        <button class="tab" data-panel="dataset">Dataset</button>
+        <button class="tab" data-panel="ohlcv">OHLCV</button>
+        <button class="tab" data-panel="event">אירוע</button>
+        <button class="tab" data-panel="portfolio">פורטפוליו</button>
+        <button class="tab" data-panel="signal">סיגנל</button>
+      </nav>
+
+      <section class="workspace">
+        <aside class="panel-list">
+          <p class="label">פעולה נוכחית</p>
+          <h2 id="panel-title">בדיקת מצב מערכת</h2>
+          <p id="panel-description">בדיקת readiness ו־research-only safeguards.</p>
+          <button id="run-btn" class="primary">הרץ</button>
+          <button id="reset-btn" class="secondary">טען דוגמה</button>
+        </aside>
+
+        <section class="editor-area">
+          <label class="editor-label" for="payload">קלט JSON</label>
+          <textarea id="payload" spellcheck="false"></textarea>
+        </section>
+
+        <section class="result-area">
+          <div class="result-header">
+            <div>
+              <p class="label">תוצאה</p>
+              <h2 id="result-title">ממתין להרצה</h2>
+            </div>
+            <span id="result-code" class="badge">idle</span>
+          </div>
+          <div id="summary" class="summary"></div>
+          <details class="raw">
+            <summary>JSON מלא</summary>
+            <pre id="raw-json">{}</pre>
+          </details>
+        </section>
+      </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
